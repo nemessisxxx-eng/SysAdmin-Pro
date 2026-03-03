@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventario & Ventas Pro</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+    <!-- jsPDF and html2pdf for PDF Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- LOADER DIV START -->
+        <div id="loader" class="loader-overlay">
+            <div class="spinner"></div>
+            <p>Cargando Sistema...</p>
+        </div>
+
+        <aside class="sidebar" id="admin-sidebar" style="display: none;">
+            <div class="logo">
+                <i class="bi bi-box-seam"></i>
+                <span>SysAdmin Pro</span>
+            </div>
+
+            <!-- THEME TOGGLE IN SIDEBAR -->
+            <div style="padding: 0 1.5rem 1rem;">
+                <button id="theme-toggle-sidebar" class="btn text"
+                    style="width: 100%; justify-content: flex-start; gap: 1rem; color: var(--text-secondary);"
+                    onclick="app.toggleTheme()">
+                    <i class="bi bi-brightness-high-fill"></i> <span>Cambiar Modo</span>
+                </button>
+            </div>
+            <nav>
+                <ul>
+                    <li class="active" onclick="app.showAdminView('dashboard')"><i class="bi bi-speedometer2"></i> Panel
+                        de Control</li>
+                    <li onclick="app.showAdminView('inventario')"><i class="bi bi-boxes"></i> Inventario</li>
+                    <li onclick="app.showAdminView('ventas')"><i class="bi bi-cart"></i> Ventas</li>
+                    <li onclick="app.showAdminView('clientes')"><i class="bi bi-people"></i> Clientes (CRM)</li>
+                    <li onclick="app.showAdminView('compras')"><i class="bi bi-bag"></i> Compras</li>
+                    <li onclick="app.showAdminView('ventas')"><i class="bi bi-receipt-cutoff"></i> Facturas (PDF)</li>
+                    <li onclick="app.showAdminView('abonos')"><i class="bi bi-cash-stack"></i> Abonos</li>
+                    <li onclick="app.showAdminView('gastos')"><i class="bi bi-receipt"></i> Gastos</li>
+                    <li style="margin-top: auto; color: var(--danger-color);" onclick="app.logout()"><i
+                            class="bi bi-box-arrow-left"></i> Cerrar Sesión</li>
+                </ul>
+            </nav>
+        </aside>
+
+        <main class="content" id="main-content">
+
+            <!-- LOGIN VIEW -->
+            <section id="login" class="view hidden">
+                <div class="login-wrapper">
+                    <div class="login-box" style="position: relative;">
+                        <!-- THEME TOGGLE INSIDE LOGIN BOX -->
+                        <div class="theme-toggle-container" style="position: absolute; top: 1rem; right: 1rem;">
+                            <button id="theme-toggle-login" class="theme-icon-btn" onclick="app.toggleTheme()">
+                                <i class="bi bi-brightness-high-fill"></i>
+                            </button>
+                        </div>
+
+                        <div class="logo text-center"
+                            style="justify-content: center; border-bottom: none; padding-bottom: 0;">
+                            <i class="bi bi-box-seam"></i>
+                            <span style="font-size: 2rem;">SysAdmin Pro</span>
+                        </div>
+                        <p class="text-center subtitle" style="margin-bottom: 2rem;">Bienvenido, seleccione un perfil
+                            para continuar</p>
+
+                        <div class="role-selector">
+                            <button class="role-btn" onclick="app.selectRole('comprador')">
+                                <i class="bi bi-shop"></i>
+                                <h3>Soy Comprador</h3>
+                                <p>Ver catálogo y comprar</p>
+                            </button>
+                            <button class="role-btn admin-role"
+                                onclick="document.getElementById('admin-login-form').classList.remove('hidden')">
+                                <i class="bi bi-shield-lock"></i>
+                                <h3>Soy Administrador</h3>
+                                <p>Gestión interna del negocio</p>
+                            </button>
+                        </div>
+
+                        <form id="admin-login-form" class="hidden mt-2" onsubmit="app.loginAdmin(event)"
+                            style="animation: fadeIn 0.3s ease-out;">
+                            <div class="form-group">
+                                <label>Contraseña Administrador (es: admin)</label>
+                                <input type="password" id="admin-password" placeholder="Escriba la contraseña..."
+                                    required>
+                            </div>
+                            <button type="submit" class="btn primary" style="width: 100%;">Ingresar</button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STOREFRONT VIEW (COMPRADOR) -->
+            <section id="storefront" class="view hidden">
+                <header class="flex-between">
+                    <div>
+                        <h1>Catálogo de Productos</h1>
+                        <p class="subtitle">Descubre y adquiere nuestros productos disponibles.</p>
+                    </div>
+                    <div class="flex-group">
+                        <button id="theme-toggle-storefront" class="theme-icon-btn" onclick="app.toggleTheme()"
+                            style="margin-right: 10px;">
+                            <i class="bi bi-brightness-high-fill"></i>
+                        </button>
+                        <button class="btn primary" onclick="app.openModal('modal-cart')">
+                            <i class="bi bi-cart3"></i> Mi Carrito (<span id="cart-count">0</span>)
+                        </button>
+                        <button class="btn secondary" style="margin-left: 10px;" onclick="app.logout()">
+                            <i class="bi bi-box-arrow-left"></i> Salir
+                        </button>
+                    </div>
+                </header>
+
+                <div class="action-bar flex-between" style="margin-bottom: 1rem;">
+                    <div class="search-box" style="width: 100%; max-width: 400px; position: relative;">
+                        <i class="bi bi-search"
+                            style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted);"></i>
+                        <input type="text" id="search-store" placeholder="🔍 Buscar productos..."
+                            onkeyup="app.renderStore()" style="padding-left: 2.5rem; width: 100%;">
+                    </div>
+                </div>
+
+                <div class="store-grid" id="store-grid">
+                    <!-- Products rendered via JS -->
+                </div>
+            </section>
+
+            <!-- DASHBOARD VIEW -->
+            <section id="dashboard" class="view hidden admin-only">
+                <header class="flex-between">
+                    <div>
+                        <h1>Panel de Control</h1>
+                        <p class="subtitle">Resumen general y métricas clave del negocio</p>
+                    </div>
+                    <button id="theme-toggle-dashboard" class="theme-icon-btn" onclick="app.toggleTheme()">
+                        <i class="bi bi-brightness-high-fill"></i>
+                    </button>
+                </header>
+
+                <div class="didactic-panel">
+                    <div class="info-icon"><i class="bi bi-lightbulb"></i></div>
+                    <div class="info-text">
+                        <strong>Bienvenido a SysAdmin Pro</strong><br>
+                        Este es tu centro de mando operativo. Aquí puedes ver de un vistazo la salud financiera de tu
+                        negocio. Recuerda que la "Ganancia" se basa en el dinero real cobrado (Abonos) y no solo en lo
+                        facturado.
+                    </div>
+                </div>
+
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="icon positive"><i class="bi bi-cash-stack"></i></div>
+                        <div class="data">
+                            <h3>Total Ingresos</h3>
+                            <p id="kpi-ganancia">$0.00</p>
+                            <small>Suma de todos los abonos cobrados</small>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="icon neutral"><i class="bi bi-graph-up-arrow"></i></div>
+                        <div class="data">
+                            <h3>Ganancia Esperada</h3>
+                            <p id="kpi-ganancia-esp">$0.00</p>
+                            <small>Saldos pendientes de cobrar</small>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="icon negative"><i class="bi bi-graph-down-arrow"></i></div>
+                        <div class="data">
+                            <h3>Total Gastos</h3>
+                            <p id="kpi-gastos">$0.00</p>
+                            <small>Basado en tabla Gastos</small>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="icon" style="color: var(--primary-color); background: rgba(99, 102, 241, 0.1);"><i
+                                class="bi bi-stars"></i></div>
+                        <div class="data">
+                            <h3>Top Origen Venta</h3>
+                            <p id="kpi-origen-top">-</p>
+                            <small>Canal más popular</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="chart-container"
+                    style="margin-top: 2rem; background: var(--glass-bg); padding: 1.5rem; border-radius: 12px; border: 1px solid var(--glass-border);">
+                    <h3 style="margin-bottom: 2.5rem; color: var(--text-primary); font-size: 1.2rem;"><i
+                            class="bi bi-bar-chart-fill" style="color: var(--primary-color);"></i> Flujo de Caja
+                        (Ingresos vs Gastos)</h3>
+                    <div class="css-chart" id="dashboard-chart"
+                        style="display: flex; gap: 2rem; align-items: flex-end; height: 160px; padding-bottom: 0.5rem; border-bottom: 1px solid var(--glass-border);">
+                        <!-- JS injects the bars here -->
+                    </div>
+                    <div class="chart-labels"
+                        style="display: flex; gap: 2rem; margin-top: 1rem; color: var(--text-muted); font-size: 0.85rem; font-weight: 500;">
+                        <div style="flex: 1; text-align: center;">Ingresos (Abonos)</div>
+                        <div style="flex: 1; text-align: center;">Total Gastos</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- INVENTARIO VIEW -->
+            <section id="inventario" class="view hidden admin-only">
+                <header class="flex-between">
+                    <div>
+                        <h1>Inventario</h1>
+                        <p class="subtitle">Gestión de catálogo, productos y existencias físicas</p>
+                    </div>
+                </header>
+
+                <div class="didactic-panel">
+                    <div class="info-icon"><i class="bi bi-info-circle"></i></div>
+                    <div class="info-text">
+                        <strong>¿Cómo funciona el Inventario?</strong><br>
+                        Este módulo muestra las existencias actuales. <em>No necesitas editar el stock manualmente</em>:
+                        cada vez que registras una <strong>Compra</strong>, el stock aumenta; cada vez que registras una
+                        <strong>Venta</strong>, el stock disminuye automáticamente.
+                    </div>
+                </div>
+
+                <div class="mini-kpi-grid">
+                    <div class="mini-kpi">
+                        <span class="label">Total Productos</span>
+                        <span class="value" id="kpi-inv-total">0</span>
+                    </div>
+                    <div class="mini-kpi text-danger">
+                        <span class="label">Stock Crítico (< 5)</span>
+                                <span class="value" id="kpi-inv-low">0</span>
+                    </div>
+                    <div class="mini-kpi text-success">
+                        <span class="label">Valor Stock</span>
+                        <span class="value" id="kpi-inv-valor">$0.00</span>
+                    </div>
+                </div>
+
+                <div class="action-bar flex-between" style="margin-bottom: 1rem;">
+                    <div class="search-box" style="width: 100%; max-width: 400px; position: relative;">
+                        <i class="bi bi-search"
+                            style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted);"></i>
+                        <input type="text" id="search-inventario"
+                            placeholder="🔍 Buscar por Producto, Categoría o Lote..." onkeyup="app.renderInventario()"
+                            style="padding-left: 2.5rem; width: 100%;">
+                    </div>
+                </div>
+
+                <div class="card mt-2">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Producto (Key)</th>
+                                <th>Categoría</th>
+                                <th>Lote</th>
+                                <th>Stock Actual</th>
+                                <th>Precio Costo</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-inventario"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- VENTAS VIEW -->
+            <section id="ventas" class="view hidden admin-only">
+                <header class="flex-between">
+                    <div>
+                        <h1>Ventas y Facturación</h1>
+                        <p class="subtitle">Salida de mercancía y cálculo de utilidades proyectadas</p>
+                    </div>
+                    <button class="btn primary" onclick="app.openModal('modal-venta')"><i class="bi bi-plus"></i> Nueva
+                        Venta</button>
+                </header>
+
+                <div class="didactic-panel">
+                    <div class="info-icon"><i class="bi bi-cart-check"></i></div>
+                    <div class="info-text">
+                        <strong>Módulo de Ventas</strong><br>
+                        Haz clic en "Nueva Venta" para abrir un formulario inteligente. Puedes agregar múltiples
+                        productos por factura. La <em>Utilidad</em> se calcula automáticamente restando el precio de
+                        costo, y el <em>Saldo</em> indica cuánto dinero te debe el cliente aún.
+                    </div>
+                </div>
+
+                <div class="mini-kpi-grid">
+                    <div class="mini-kpi text-primary">
+                        <span class="label">Ventas Registradas</span>
+                        <span class="value" id="kpi-ven-count">0</span>
+                    </div>
+                    <div class="mini-kpi text-warning">
+                        <span class="label">Por Cobrar (Saldos)</span>
+                        <span class="value" id="kpi-ven-pendientes">$0.00</span>
+                    </div>
+                    <div class="mini-kpi text-success">
+                        <span class="label">Venta Total Acumulada</span>
+                        <span class="value" id="kpi-ven-total">$0.00</span>
+                    </div>
+                </div>
+
+                <div class="card mt-2">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID_Venta</th>
+                                <th>#Factura</th>
+                                <th>Fecha</th>
+                                <th>Cliente</th>
+                                <th>Origen</th>
+                                <th>Total_Venta</th>
+                                <th>Utilidad</th>
+                                <th>Saldo</th>
+                                <th>Estatus</th>
+                                <th>Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-ventas"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- CLIENTES (CRM) VIEW -->
+            <section id="clientes" class="view hidden admin-only">
+                <header class="flex-between">
+                    <div>
+                        <h1>CRM y Fidelización</h1>
+                        <p class="subtitle">Gestión de clientes, puntos acumulados e historial</p>
+                    </div>
+                    <button class="btn primary" onclick="app.openModal('modal-cliente')"><i
+                            class="bi bi-person-plus"></i> Nuevo Cliente</button>
+                </header>
+
+                <div class="didactic-panel">
+                    <div class="info-icon"><i class="bi bi-award"></i></div>
+                    <div class="info-text">
+                        <strong>Sistema de Puntos y Fidelización</strong><br>
+                        Por cada compra que realiza un cliente registrado, acumulará 1 punto por cada $10 gastados de
+                        manera automática. Estos puntos pueden usarse en el futuro para aplicar descuentos.
+                    </div>
+                </div>
+
+                <div class="mini-kpi-grid">
+                    <div class="mini-kpi text-primary">
+                        <span class="label">Total Clientes</span>
+                        <span class="value" id="kpi-crm-total">0</span>
+                    </div>
+                    <div class="mini-kpi text-warning">
+                        <span class="label">Puntos Emitidos</span>
+                        <span class="value" id="kpi-crm-puntos">0</span>
+                    </div>
+                </div>
+
+                <div class="action-bar flex-between" style="margin-bottom: 1rem;">
+                    <div class="search-box" style="width: 100%; max-width: 400px; position: relative;">
+                        <i class="bi bi-search"
+                            style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted);"></i>
+                        <input type="text" id="search-clientes" placeholder="🔍 Filtrar por nombre, email o teléfono..."
+                            onkeyup="app.renderClientes()" style="padding-left: 2.5rem; width: 100%;">
+                    </div>
+                </div>
+
+                <div class="card mt-2">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID_Cliente</th>
+                                <th>Nombre Completo</th>
+                                <th>Email</th>
+                                <th>Teléfono</th>
+                                <th>Puntos Fidelidad</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-clientes"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- COMPRAS VIEW -->
+            <section id="compras" class="view hidden admin-only">
+                <header class="flex-between">
+                    <div>
+                        <h1>Compras a Proveedores</h1>
+                        <p class="subtitle">Abastecimiento de mercancía e incremento de stock</p>
+                    </div>
+                    <button class="btn primary" onclick="app.openModal('modal-compra')"><i class="bi bi-plus"></i> Nueva
+                        Compra</button>
+                </header>
+
+                <div class="didactic-panel">
+                    <div class="info-icon"><i class="bi bi-box-arrow-in-down"></i></div>
+                    <div class="info-text">
+                        <strong>Tránsito de Mercancía</strong><br>
+                        Toda compra que registres aquí sumará inventario al producto seleccionado inmediatamente. Es
+                        clave para mantener sincronizado tu almacén virtual con tu almacén físico.
+                    </div>
+                </div>
+
+                <div class="mini-kpi-grid">
+                    <div class="mini-kpi">
+                        <span class="label">Compras Históricas</span>
+                        <span class="value" id="kpi-comp-count">0</span>
+                    </div>
+                    <div class="mini-kpi text-danger">
+                        <span class="label">Inversión Total</span>
+                        <span class="value" id="kpi-comp-total">$0.00</span>
+                    </div>
+                </div>
+
+                <div class="card mt-2">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID_Compra</th>
+                                <th>Fecha</th>
+                                <th>Lote</th>
+                                <th>Proveedor</th>
+                                <th>Total_Compra</th>
+                                <th>Estatus</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-compras"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- ABONOS VIEW -->
+            <section id="abonos" class="view hidden admin-only">
+                <header class="flex-between">
+                    <div>
+                        <h1>Abonos y Cobranza</h1>
+                        <p class="subtitle">Pagos recibidos que reducen la deuda de los clientes</p>
+                    </div>
+                    <button class="btn primary" onclick="app.openModal('modal-abono')"><i class="bi bi-plus"></i> Nuevo
+                        Abono</button>
+                </header>
+
+                <div class="didactic-panel">
+                    <div class="info-icon"><i class="bi bi-cash-coin"></i></div>
+                    <div class="info-text">
+                        <strong>Recuperación de Cartera</strong><br>
+                        Los abonos representan la liquidez real de tu empresa. Al registrar un abono ligado a un ID de
+                        Venta, el sistema automáticamente detecta el pago y disminuye el saldo pendiente de dicha venta.
+                    </div>
+                </div>
+
+                <div class="mini-kpi-grid">
+                    <div class="mini-kpi text-success">
+                        <span class="label">Total Recaudado</span>
+                        <span class="value" id="kpi-abo-total">$0.00</span>
+                    </div>
+                </div>
+
+                <div class="action-bar flex-between" style="margin-bottom: 1rem;">
+                    <div class="search-box" style="width: 100%; max-width: 400px; position: relative;">
+                        <i class="bi bi-search"
+                            style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted);"></i>
+                        <input type="text" id="search-abonos" placeholder="🔍 Filtrar por #Factura o ID de Venta..."
+                            onkeyup="app.renderAbonos()" style="padding-left: 2.5rem; width: 100%;">
+                    </div>
+                </div>
+
+                <div class="card mt-2">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID_Abono</th>
+                                <th>Venta (ID)</th>
+                                <th>Monto</th>
+                                <th>Fecha</th>
+                                <th>Referencia</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-abonos"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- GASTOS VIEW -->
+            <section id="gastos" class="view hidden admin-only">
+                <header class="flex-between">
+                    <div>
+                        <h1>Gastos Operativos</h1>
+                        <p class="subtitle">Registro de salidas de dinero e insumos</p>
+                    </div>
+                    <button class="btn primary" onclick="app.openModal('modal-gasto')"><i class="bi bi-plus"></i> Nuevo
+                        Gasto</button>
+                </header>
+
+                <div class="didactic-panel">
+                    <div class="info-icon"><i class="bi bi-receipt-cutoff"></i></div>
+                    <div class="info-text">
+                        <strong>Control de Fugas</strong><br>
+                        Registra alquileres, servicios, viáticos y otras salidas de dinero en esta pantalla. Esto se
+                        restará visualmente en tu Dashboard para que sepas el estado real del flujo de caja.
+                    </div>
+                </div>
+
+                <div class="mini-kpi-grid">
+                    <div class="mini-kpi text-danger">
+                        <span class="label">Salida de Capital</span>
+                        <span class="value" id="kpi-gas-total">$0.00</span>
+                    </div>
+                </div>
+
+                <div class="card mt-2">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID_Gasto</th>
+                                <th>Descripción</th>
+                                <th>Monto</th>
+                                <th>Fecha</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-gastos"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+
+        <!-- REMOVED FIXED THEME TOGGLE FROM HERE TO MOVE INTO VIEWS -->
+
+    </div>
+
+    <!-- MODALS -->
+
+    <!-- Modal Shopping Cart (Comprador) -->
+    <div id="modal-cart" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Tu Carrito de Compras</h2>
+                <button type="button" class="close-btn" onclick="app.closeModal('modal-cart')"><i
+                        class="bi bi-x"></i></button>
+            </div>
+            <div class="modal-body">
+                <div id="cart-items-container">
+                    <!-- Cart items rendered here -->
+                </div>
+                <div class="totals-bar" style="margin-top: 1rem; padding-top: 1rem;">
+                    Total a Pagar: <span id="cart-total-display">$0.00</span>
+                </div>
+
+                <form id="form-checkout" class="mt-2" onsubmit="app.submitCheckout(event)">
+                    <h3 style="margin-bottom: 1rem; font-size: 1.1rem;">Datos de Contacto (Para Facturación)</h3>
+                    <div class="form-group">
+                        <label>Nombre Completo</label>
+                        <input type="text" id="checkout-nombre" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Correo Electrónico (Opcional)</label>
+                        <input type="email" id="checkout-email">
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn text" onclick="app.closeModal('modal-cart')">Seguir
+                            Comprando</button>
+                        <button type="submit" class="btn primary">Registrar Pago / Checkout</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Modal Nueva Venta (Sub-formulario Inteligente) -->
+    <div id="modal-venta" class="modal hidden">
+        <div class="modal-content large">
+            <form id="form-venta" onsubmit="app.submitVenta(event)">
+                <div class="modal-header">
+                    <h2>Registrar Nueva Venta</h2>
+                    <button type="button" class="close-btn" onclick="app.closeModal('modal-venta')"><i
+                            class="bi bi-x"></i></button>
+                </div>
+                <div class="modal-body">
+                    <p
+                        style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem; background: rgba(99, 102, 241, 0.1); padding: 0.75rem; border-radius: 8px;">
+                        <i class="bi bi-info-circle" style="color: var(--primary-color);"></i> Seleccione el cliente
+                        y
+                        agregue los productos usando el sub-formulario. El stock se restará al guardar la factura.
+                    </p>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label># Factura</label>
+                            <input type="text" id="venta-factura" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Fecha</label>
+                            <input type="date" id="venta-fecha" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Cliente (Asigna Puntos CRM)</label>
+                            <select id="venta-cliente" required>
+                                <option value="">Seleccione un cliente...</option>
+                                <option value="Mostrador">Público en General</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Origen (Movilidad y Control)</label>
+                            <select id="venta-origen" required>
+                                <option value="Local">Local Comercial</option>
+                                <option value="App">App Móvil (preventa/ruta)</option>
+                                <option value="Web">Tienda Web</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Estatus</label>
+                            <select id="venta-estatus" required>
+                                <option value="Completada">Completada</option>
+                                <option value="Pendiente">Pendiente</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="sub-form-section">
+                        <h3>Productos (Sub-formulario)</h3>
+                        <div class="product-adder">
+                            <select id="venta-producto">
+                                <!-- Populated dynamically -->
+                            </select>
+                            <input type="number" id="venta-cantidad" placeholder="Cantidad" min="1">
+                            <input type="number" step="0.01" id="venta-precio" placeholder="Precio Venta ($)" min="0">
+                            <button type="button" class="btn secondary" onclick="app.addVentaItem()"><i
+                                    class="bi bi-plus-circle"></i> Agregar</button>
+                        </div>
+                        <table class="sub-table">
+                            <thead>
+                                <tr>
+                                    <th>Producto</th>
+                                    <th>Cant.</th>
+                                    <th>Costo (Ref)</th>
+                                    <th>P. Venta</th>
+                                    <th>Subtotal</th>
+                                    <th>Utilidad</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="venta-items-body"></tbody>
+                        </table>
+                        <div class="totals-bar">
+                            Total Venta: <span id="venta-total-display">$0.00</span> |
+                            Utilidad Proyectada: <span id="venta-utilidad-display">$0.00</span>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn text" onclick="app.closeModal('modal-venta')">Cancelar</button>
+                        <button type="submit" class="btn primary">Guardar Venta</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Nueva Compra -->
+    <div id="modal-compra" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Registrar Compra (Sincroniza Stock)</h2>
+                <button type="button" class="close-btn" onclick="app.closeModal('modal-compra')"><i
+                        class="bi bi-x"></i></button>
+            </div>
+            <div class="modal-body">
+                <form id="form-compra" onsubmit="app.submitCompra(event)">
+                    <div class="form-group">
+                        <label>Producto a Abastecer</label>
+                        <select id="compra-producto" required>
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Cantidad (Incrementa Stock)</label>
+                            <input type="number" id="compra-cantidad" required min="1">
+                        </div>
+                        <div class="form-group">
+                            <label>Fecha</label>
+                            <input type="date" id="compra-fecha" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Lote</label>
+                            <input type="text" id="compra-lote" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Proveedor</label>
+                            <input type="text" id="compra-proveedor" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Total Compra ($)</label>
+                            <input type="number" step="0.01" id="compra-total" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Estatus</label>
+                            <select id="compra-estatus" required>
+                                <option value="Recibido">Recibido</option>
+                                <option value="En Tránsito">En Tránsito</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn text"
+                            onclick="app.closeModal('modal-compra')">Cancelar</button>
+                        <button type="submit" class="btn primary">Guardar Compra</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Nuevo Abono -->
+    <div id="modal-abono" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Registrar Abono a Venta</h2>
+                <button type="button" class="close-btn" onclick="app.closeModal('modal-abono')"><i
+                        class="bi bi-x"></i></button>
+            </div>
+            <div class="modal-body">
+                <form id="form-abono" onsubmit="app.submitAbono(event)">
+                    <div class="form-group">
+                        <label>Venta Asociada (Referencia)</label>
+                        <select id="abono-venta" required>
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Monto del Abono ($)</label>
+                            <input type="number" step="0.01" id="abono-monto" required min="0.01">
+                        </div>
+                        <div class="form-group">
+                            <label>Fecha</label>
+                            <input type="date" id="abono-fecha" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Referencia (Método, Notas)</label>
+                        <input type="text" id="abono-referencia" required>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn text" onclick="app.closeModal('modal-abono')">Cancelar</button>
+                        <button type="submit" class="btn primary">Guardar Abono</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Nuevo Gasto -->
+    <div id="modal-gasto" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Registrar Gasto</h2>
+                <button type="button" class="close-btn" onclick="app.closeModal('modal-gasto')"><i
+                        class="bi bi-x"></i></button>
+            </div>
+            <div class="modal-body">
+                <form id="form-gasto" onsubmit="app.submitGasto(event)">
+                    <div class="form-group">
+                        <label>Descripción del Gasto</label>
+                        <input type="text" id="gasto-descripcion" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Monto ($)</label>
+                            <input type="number" step="0.01" id="gasto-monto" required min="0.01">
+                        </div>
+                        <div class="form-group">
+                            <label>Fecha</label>
+                            <input type="date" id="gasto-fecha" required>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn text" onclick="app.closeModal('modal-gasto')">Cancelar</button>
+                        <button type="submit" class="btn primary">Guardar Gasto</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <!-- Modal Nuevo Cliente -->
+    <div id="modal-cliente" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Registrar Nuevo Cliente (CRM)</h2>
+                <button type="button" class="close-btn" onclick="app.closeModal('modal-cliente')"><i
+                        class="bi bi-x"></i></button>
+            </div>
+            <div class="modal-body">
+                <form id="form-cliente" onsubmit="app.submitCliente(event)">
+                    <div class="form-group">
+                        <label>Nombre Completo / Razón Social</label>
+                        <input type="text" id="cliente-nombre" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Correo Electrónico</label>
+                            <input type="email" id="cliente-email">
+                        </div>
+                        <div class="form-group">
+                            <label>Teléfono</label>
+                            <input type="text" id="cliente-telefono" required>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn text"
+                            onclick="app.closeModal('modal-cliente')">Cancelar</button>
+                        <button type="submit" class="btn primary">Guardar Cliente</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <script src="app.js"></script>
+</body>
+
+</html>
